@@ -767,9 +767,29 @@ tbody tr:nth-child(even) {
 tbody tr:nth-child(odd) {
   background: rgba(15, 23, 42, 0.95);
 }
+
+/* PIC 1.0.2 — identidad corporativa */
+.btn { border-radius: 7px; font-weight: 600; letter-spacing: 0; transition: background-color .15s ease; }
+.btn-primary, .btn-warning, .btn-secondary { color: #fff; box-shadow: none !important; background-image: none !important; }
+.btn-primary { background: #15803d; }
+.btn-warning { background: #a16207; }
+.btn-secondary { background: #123b68; }
+.btn-primary:hover { background: #166534; }
+.btn-warning:hover { background: #854d0e; }
+.btn-secondary:hover { background: #0c2c4f; }
+.btn:hover, .btn:active { transform: none; box-shadow: none !important; }
+.top-controls { gap: 10px; }
+.card { border-radius: 10px; }
+body[data-theme="light"] .card { box-shadow: 0 2px 12px rgba(15,23,42,.06); }
+input[type="date"], select, .search-input, .input-count { border-radius: 6px; }
+.table-wrapper { border-radius: 8px; }
+#nombreInspector { border-radius: 6px !important; color: var(--text-main) !important; }
+#contadorProgreso { color: var(--text-muted) !important; }
+#btnAccederResumen, #btnExportResumen { background: #123b68; color: white; border: 0; border-radius: 7px; padding: 8px 13px; cursor: pointer; }
+
   </style>
 </head>
-<body data-theme="dark">
+<body data-theme="light">
   <!-- Splash con logo -->
   <div id="splash">
     <!-- 🔁 Cambia el src por la ruta real de tu logo -->
@@ -789,7 +809,7 @@ tbody tr:nth-child(odd) {
         <h1>PIC</h1>
         <h2>Professional Inventory Control</h2>
         <p class="header-sub">
-          Módulo de toma física de inventario · Versión 1.0.1
+          Módulo de toma física de inventario · Versión 1.0.2
         </p>
       </div>
     </div>
@@ -1183,6 +1203,10 @@ setTimeout(cambiarMensaje, 300);
     excelInput.addEventListener("change", (event) => {
       const file = event.target.files[0];
       if (!file) return;
+      if (inventoryCajas.length && !confirm("Ya existe un inventario cargado. ¿Deseas reemplazarlo? Los conteos actuales podrían cambiar. Exporta un respaldo antes de continuar.")) {
+        excelInput.value = "";
+        return;
+      }
 
       const reader = new FileReader();
       reader.onload = (e) => {
@@ -1311,6 +1335,7 @@ inventoryCajas = sageRows.map((row, index) => {
         renderTableSueltas();
         actualizarProgreso();
         populateFilters();
+        guardarEstadoPIC();
 
         alert(
           "Se cargaron " +
@@ -1530,7 +1555,7 @@ inventoryCajas = sageRows.map((row, index) => {
 
         inputCajas.onblur = () => {
           handleCountChange(index, "cajas", inputCajas, tdDiff, statusSpan);
-          renderTablaSueltas();
+          renderTableSueltas();
 
         };
 
@@ -1811,6 +1836,14 @@ btnExportExcel.addEventListener("click", () => {
 
       if (pass !== SUPERVISOR_PIN) {
         e.target.value = valorAnteriorConteo;
+        const idx = Number(e.target.dataset.index);
+        const item = inventoryCajas[idx];
+        if (item) {
+          const v = valorAnteriorConteo === "" ? null : Number(valorAnteriorConteo);
+          if (e.target.dataset.field === "unidades") item.fisicoUnidades = v;
+          else item.fisicoCajas = v;
+          guardarEstadoPIC();
+        }
       }
     });
   </script>
@@ -1823,60 +1856,102 @@ btnExportExcel.addEventListener("click", () => {
       });
   }
 
+// Persistencia local: guarda la fuente Sage y los conteos completos.
+const PIC_DB_NAME = "PIC_Inventory_102";
+let picDBPromise;
+function abrirDBPIC() {
+  if (!picDBPromise) picDBPromise = new Promise((resolve,reject) => {
+    const req = indexedDB.open(PIC_DB_NAME, 1);
+    req.onupgradeneeded = () => req.result.createObjectStore("estado");
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+  return picDBPromise;
+}
+async function leerEstadoPIC() {
+  const db = await abrirDBPIC();
+  return new Promise((resolve,reject) => {
+    const tx = db.transaction("estado", "readonly");
+    const req = tx.objectStore("estado").get("actual");
+    req.onsuccess = () => resolve(req.result || null);
+    req.onerror = () => reject(req.error);
+  });
+}
+async function escribirEstadoPIC(estado) {
+  const db = await abrirDBPIC();
+  return new Promise((resolve,reject) => {
+    const tx = db.transaction("estado", "readwrite");
+    tx.objectStore("estado").put(estado, "actual");
+    tx.oncomplete = resolve;
+    tx.onerror = () => reject(tx.error);
+  });
+}
+let guardadoEnCurso = Promise.resolve();
 function guardarEstadoPIC() {
   const estado = {
-    cajas: inventoryCajas,
-    responsable: document.getElementById("nombreInspector")?.value || ""
+    sageHeaders, sageRows, H, inventoryCajas,
+    responsable: document.getElementById("nombreInspector")?.value || "",
+    desde: dateFrom.value, hasta: dateTo.value,
+    guardado: new Date().toISOString()
   };
-
-  localStorage.setItem("PIC_ESTADO", JSON.stringify(estado));
+  guardadoEnCurso = guardadoEnCurso.catch(()=>{}).then(() => escribirEstadoPIC(estado));
+  guardadoEnCurso.catch(err => {
+    console.error("No se pudo guardar PIC:",err);
+    mostrarAvisoPIC("No se pudo guardar localmente. Exporta una copia de seguridad.");
+  });
+  return guardadoEnCurso;
 }
-
-function cargarEstadoPIC() {
-  const data = localStorage.getItem("PIC_ESTADO");
-  if (!data) return;
-
-  const estado = JSON.parse(data);
-
-    if (estado.sageAoA && Array.isArray(estado.sageAoA)) {
-    sageAoA = estado.sageAoA;
-    sageHeaders = sageAoA[0].map(c => String(c));
-
-    idxCuentaFisica = typeof estado.idxCuentaFisica === "number"
-      ? estado.idxCuentaFisica
-      : -1;
-
-    idxDiferencia = typeof estado.idxDiferencia === "number"
-      ? estado.idxDiferencia
-      : -1;
-
-    sageCargado = true;
-    guardarEstadoPIC(); 
+function mostrarAvisoPIC(mensaje) {
+  let aviso = document.getElementById("avisoPIC");
+  if (!aviso) {
+    aviso = document.createElement("div");
+    aviso.id = "avisoPIC";
+    aviso.style.cssText = "padding:8px 12px;margin:8px 0;border:1px solid #b45309;border-radius:6px;color:#b45309;font-size:13px";
+    document.querySelector(".top-controls").after(aviso);
   }
-
-  if (estado.cajas && Array.isArray(estado.cajas)) {
-    inventoryCajas = estado.cajas;
+  aviso.textContent = mensaje;
+}
+async function cargarEstadoPIC() {
+  try {
+    const estado = await leerEstadoPIC();
+    if (!estado) return;
+    sageHeaders = Array.isArray(estado.sageHeaders) ? estado.sageHeaders : [];
+    sageRows = Array.isArray(estado.sageRows) ? estado.sageRows : [];
+    H = estado.H || {};
+    inventoryCajas = Array.isArray(estado.inventoryCajas) ? estado.inventoryCajas : [];
+    sageIndexByCodigo.clear();
+    sageRows.forEach((row,idx) => {
+      const codigo = H.colCodigo && row[H.colCodigo];
+      if (codigo != null && codigo !== "") sageIndexByCodigo.set(String(codigo),idx);
+    });
+    document.getElementById("nombreInspector").value = estado.responsable || "";
+    if (estado.desde) dateFrom.value = estado.desde;
+    if (estado.hasta) dateTo.value = estado.hasta;
+    populateFilters();
     renderTableCajas();
     renderTableSueltas();
+    actualizarProgreso();
+    if (inventoryCajas.length) mostrarAvisoPIC("Inventario recuperado de este equipo. Los cambios se guardan automáticamente.");
+  } catch (err) {
+    console.error("Error recuperando PIC:",err);
+    mostrarAvisoPIC("No fue posible recuperar el inventario guardado.");
   }
-
-  if (estado.responsable && document.getElementById("nombreInspector")) {
-    document.getElementById("nombreInspector").value = estado.responsable;
-  }
-
-  actualizarProgreso();
 }
-
-
-document.addEventListener("input", function (e) {
-  if (e.target.classList.contains("input-count")) {
-    guardarEstadoPIC();
-  }
+// Guardar mientras se escribe: no esperar a perder el foco.
+document.addEventListener("input", (e) => {
+  if (e.target.id === "nombreInspector") guardarEstadoPIC();
+  if (!e.target.classList.contains("input-count")) return;
+  const idx = Number(e.target.dataset.index);
+  const item = inventoryCajas[idx];
+  if (!item) return;
+  const value = e.target.value === "" ? null : Number(e.target.value);
+  if (e.target.dataset.field === "unidades") item.fisicoUnidades = value;
+  else item.fisicoCajas = value;
+  guardarEstadoPIC();
 });
-
-window.addEventListener("load", function () {
-  cargarEstadoPIC();
-});
+dateFrom.addEventListener("change", guardarEstadoPIC);
+dateTo.addEventListener("change", guardarEstadoPIC);
+window.addEventListener("load", cargarEstadoPIC);
 
 function getEstadoFromDiff(diff) {
   if (diff === 0) return "OK";
@@ -2028,7 +2103,7 @@ function exportResumenEjecutivoExcel() {
   const toggleBtn = document.getElementById("themeToggle");
 
   // Cargar tema guardado
-  const savedTheme = localStorage.getItem("pic-theme") || "dark";
+  const savedTheme = localStorage.getItem("pic-theme") || "light";
   document.body.setAttribute("data-theme", savedTheme);
   toggleBtn.textContent = savedTheme === "dark" ? "🌙" : "☀️";
 

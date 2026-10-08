@@ -3,8 +3,8 @@
   "short_name": "PIC",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#020617",
-  "theme_color": "#020617",
+  "background_color": "#123b68",
+  "theme_color": "#123b68",
   "icons": [
     {
       "src": "logo_pic.png",
