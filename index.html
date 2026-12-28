@@ -768,7 +768,7 @@ tbody tr:nth-child(odd) {
   background: rgba(15, 23, 42, 0.95);
 }
 
-/* PIC 1.0.2 — identidad corporativa */
+/* PIC 1.0.3 — identidad corporativa */
 .btn { border-radius: 7px; font-weight: 600; letter-spacing: 0; transition: background-color .15s ease; }
 .btn-primary, .btn-warning, .btn-secondary { color: #fff; box-shadow: none !important; background-image: none !important; }
 .btn-primary { background: #15803d; }
@@ -787,7 +787,12 @@ input[type="date"], select, .search-input, .input-count { border-radius: 6px; }
 #contadorProgreso { color: var(--text-muted) !important; }
 #btnAccederResumen, #btnExportResumen { background: #123b68; color: white; border: 0; border-radius: 7px; padding: 8px 13px; cursor: pointer; }
 
-  </style>
+  
+    .search-wrap { position: relative; display: inline-flex; max-width: 100%; }
+    .search-wrap .search-input { box-sizing: border-box; padding-right: 48px; min-height: 44px; max-width: 100%; }
+    .search-clear { position: absolute; right: 0; top: 50%; transform: translateY(-50%); width: 44px; height: 44px; border: 0; background: transparent; color: var(--text-main); font-size: 24px; cursor: pointer; touch-action: manipulation; }
+    .search-clear[hidden] { display: none; }
+</style>
 </head>
 <body data-theme="light">
   <!-- Splash con logo -->
@@ -809,7 +814,7 @@ input[type="date"], select, .search-input, .input-count { border-radius: 6px; }
         <h1>PIC</h1>
         <h2>Professional Inventory Control</h2>
         <p class="header-sub">
-          Módulo de toma física de inventario · Versión 1.0.2
+          Módulo de toma física de inventario · Versión 1.0.3
         </p>
       </div>
     </div>
@@ -875,12 +880,12 @@ input[type="date"], select, .search-input, .input-count { border-radius: 6px; }
           <option value="__ALL__">Todas</option>
         </select>
 
-        <input
+        <div class="search-wrap"><input
           type="text"
           id="searchCajas"
           class="search-input"
           placeholder="Buscar por código o descripción"
-        />
+        /><button type="button" class="search-clear" id="clearsearchCajas" aria-label="Limpiar búsqueda" hidden>×</button></div>
       </div>
 
       <!-- Tabs -->
@@ -920,12 +925,12 @@ input[type="date"], select, .search-input, .input-count { border-radius: 6px; }
 
       <div id="tabSueltas" class="tab-panel">
   <div class="filters-row" style="margin-top: 0.25rem;">
-    <input
+    <div class="search-wrap"><input
       type="text"
       id="searchSueltas"
       class="search-input"
       placeholder="Buscar por código o descripción (sueltas)"
-    />
+    /><button type="button" class="search-clear" id="clearsearchSueltas" aria-label="Limpiar búsqueda" hidden>×</button></div>
   </div>
 
   <div class="table-wrapper">
@@ -1418,8 +1423,23 @@ inventoryCajas = sageRows.map((row, index) => {
       renderTableSueltas();
     });
 
-    searchCajas.addEventListener("input", renderTableCajas);
-    searchSueltas.addEventListener("input", renderTableSueltas);
+    function setupSearchClear(input, render) {
+      const button = document.getElementById("clear" + input.id);
+      const sync = () => { button.hidden = input.value.length === 0; };
+      input.addEventListener("input", () => { sync(); render(); });
+      function clear() {
+        input.value = "";
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+        input.focus();
+      }
+      button.addEventListener("click", clear);
+      input.addEventListener("keydown", event => {
+        if (event.key === "Escape" && input.value) { event.preventDefault(); clear(); }
+      });
+      sync();
+    }
+    setupSearchClear(searchCajas, renderTableCajas);
+    setupSearchClear(searchSueltas, renderTableSueltas);
 
     // ---------- Diferencias ----------
     function calculateDiff(sistema, fisico) {
