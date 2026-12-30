@@ -768,7 +768,7 @@ tbody tr:nth-child(odd) {
   background: rgba(15, 23, 42, 0.95);
 }
 
-/* PIC 1.0.3 — identidad corporativa */
+/* PIC 1.0.4 — identidad corporativa */
 .btn { border-radius: 7px; font-weight: 600; letter-spacing: 0; transition: background-color .15s ease; }
 .btn-primary, .btn-warning, .btn-secondary { color: #fff; box-shadow: none !important; background-image: none !important; }
 .btn-primary { background: #15803d; }
@@ -814,7 +814,7 @@ input[type="date"], select, .search-input, .input-count { border-radius: 6px; }
         <h1>PIC</h1>
         <h2>Professional Inventory Control</h2>
         <p class="header-sub">
-          Módulo de toma física de inventario · Versión 1.0.3
+          Módulo de toma física de inventario · Versión 1.0.4
         </p>
       </div>
     </div>
@@ -1025,7 +1025,6 @@ input[type="date"], select, .search-input, .input-count { border-radius: 6px; }
       colEspecialidad: ["location", "locacion", "ubicacion"],
     };
 
-    const SUPERVISOR_PIN = "2025"; // 🔁 Cambia la clave si deseas
 
     // Estado global
     let H = {};
@@ -1829,43 +1828,6 @@ btnExportExcel.addEventListener("click", () => {
 });
 
 
-    // ====== SEGURIDAD SOLO AL EDITAR UN VALOR ======
-    let valorAnteriorConteo = "";
-
-    document.addEventListener("focusin", function (e) {
-      if (!e.target.classList.contains("input-count")) return;
-      valorAnteriorConteo = e.target.value || "";
-    });
-
-    document.addEventListener("change", function (e) {
-      if (!e.target.classList.contains("input-count")) return;
-
-      const nuevoValor = e.target.value || "";
-
-      if (valorAnteriorConteo === "" && nuevoValor !== "") {
-        return;
-      }
-
-      if (valorAnteriorConteo === nuevoValor) {
-        return;
-      }
-
-      const pass = prompt(
-        "Ingrese la contraseña para modificar un conteo:"
-      );
-
-      if (pass !== SUPERVISOR_PIN) {
-        e.target.value = valorAnteriorConteo;
-        const idx = Number(e.target.dataset.index);
-        const item = inventoryCajas[idx];
-        if (item) {
-          const v = valorAnteriorConteo === "" ? null : Number(valorAnteriorConteo);
-          if (e.target.dataset.field === "unidades") item.fisicoUnidades = v;
-          else item.fisicoCajas = v;
-          guardarEstadoPIC();
-        }
-      }
-    });
   </script>
 
 <script>

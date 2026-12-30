@@ -1,4 +1,4 @@
-const CACHE = "pic-offline-v103";
+const CACHE = "pic-offline-v104";
 const APP_FILES = ["/", "/index.html", "/manifest.webmanifest", "/logo_pic.png", "/logo_pic.ico"];
 const XLSX_URL = "https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js";
 self.addEventListener("install", event => {
